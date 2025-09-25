@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PDF Presentation</title>
+    <title>PDF Presentation for Behance</title>
     <style>
         * {
             margin: 0;
@@ -23,7 +23,7 @@
         
         .container {
             width: 100vw;
-            height: 56.25vw; /* 16:9 ratio based on width */
+            height: 56.25vw; /* 16:9 aspect ratio */
             max-width: 1920px;
             max-height: 1080px;
             background: white;
@@ -37,72 +37,97 @@
             border: none;
         }
         
-        .controls {
+        .loading {
             position: absolute;
-            bottom: 20px;
-            right: 20px;
-            background: rgba(0,0,0,0.7);
-            padding: 10px;
-            border-radius: 5px;
-            color: white;
-            font-size: 12px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #666;
+            font-size: 18px;
         }
         
-        /* Behance-specific adaptations */
+        /* Behance adaptation */
         @media (max-width: 1600px) {
             .container {
-                width: 90vw;
-                height: 50.625vw; /* 90vw * 0.5625 */
+                width: 95vw;
+                height: 53.44vw; /* 95vw * 9/16 */
+            }
+        }
+        
+        @media (max-width: 1200px) {
+            .container {
+                width: 100vw;
+                height: 56.25vw;
             }
         }
     </style>
 </head>
 <body>
     <div class="container">
+        <div class="loading">Загрузка PDF...</div>
         <iframe 
             class="pdf-frame" 
-            src="https://dl.dropboxusercontent.com/scl/fi/f3p2pftmjjf7ocfij31pu/page1.pdf?rlkey=byv4u2qvpl5q2gwnotgujrs5e&st=lgl6rkme&dl=0"
+            src="https://dl.dropboxusercontent.com/scl/fi/f3p2pftmjjf7ocfij31pu/page1.pdf?rlkey=byv4u2qvpl5q2gwnotgujrs5e&st=lgl6rkme#view=FitH&zoom=100"
+            onload="document.querySelector('.loading').style.display = 'none'"
+            onerror="document.querySelector('.loading').textContent = 'Ошибка загрузки PDF'"
             allow="autoplay"
             loading="eager">
         </iframe>
-        <div class="controls">
-            Для навигации используйте стрелки или колесо мыши
-        </div>
     </div>
-    
+
     <script>
-        // Автоматическое масштабирование для Behance
+        // Automatically adjust for Behance container
         function adjustForBehance() {
             const container = document.querySelector('.container');
-            const behanceWidth = Math.min(window.innerWidth, 1600); // Behance max width
+            const behanceMaxWidth = 1600; // Behance's typical max width
             
-            if (behanceWidth < 1920) {
-                container.style.transform = `scale(${behanceWidth / 1920})`;
-            } else {
-                container.style.transform = 'scale(1)';
-            }
+            // Calculate scale based on actual viewport width
+            const viewportWidth = window.innerWidth;
+            const scale = Math.min(1, viewportWidth / behanceMaxWidth);
+            
+            container.style.transform = `scale(${scale})`;
+            container.style.transformOrigin = 'center top';
         }
         
-        // Загрузка PDF с правильными параметрами
-        function ensurePDFSettings() {
+        // Handle PDF view settings
+        function setPDFView() {
             const iframe = document.querySelector('.pdf-frame');
             
-            // Периодически проверяем и применяем настройки масштабирования
-            const checkPDF = setInterval(() => {
+            // Try to set PDF view settings periodically
+            const interval = setInterval(() => {
                 try {
-                    if (iframe.contentWindow && iframe.contentWindow.PDFViewerApplication) {
-                        iframe.contentWindow.PDFViewerApplication.pdfViewer.currentScaleValue = 'page-fit';
-                        clearInterval(checkPDF);
+                    if (iframe.contentWindow && iframe.contentDocument) {
+                        // PDF is loaded, try to set view settings
+                        iframe.contentWindow.postMessage({
+                            type: 'setPDFView',
+                            view: 'FitH',
+                            zoom: 100
+                        }, '*');
                     }
                 } catch (e) {
-                    // Ignore cross-origin errors
+                    // Cross-origin limitations, but we try anyway
                 }
-            }, 100);
+            }, 1000);
+            
+            // Stop trying after 5 seconds
+            setTimeout(() => clearInterval(interval), 5000);
         }
         
-        window.addEventListener('load', adjustForBehance);
+        // Initial adjustment
+        window.addEventListener('load', () => {
+            adjustForBehance();
+            setPDFView();
+        });
+        
+        // Adjust on resize
         window.addEventListener('resize', adjustForBehance);
-        window.addEventListener('load', ensurePDFSettings);
+        
+        // Handle messages from iframe (if needed)
+        window.addEventListener('message', (event) => {
+            if (event.data && event.data.type === 'pdfLoaded') {
+                console.log('PDF loaded successfully');
+            }
+        });
     </script>
 </body>
 </html>
